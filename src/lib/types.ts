@@ -10,6 +10,8 @@ export type AcademicSource = {
   url?: string;
   journal?: string;
   abstract?: string;
+  parseStatus?: string;
+  persistent?: boolean;
 };
 
 export type EvidencePassage = {
