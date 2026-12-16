@@ -36,6 +36,13 @@ Long-term ledger objects may include:
 - verification events,
 - user approvals.
 
+## Current integrity implementation
+- Exact DOI verification is available in the Research Workspace.
+- Scholarly search deliberately includes pulled works so retracted/withdrawn sources can be surfaced with warnings instead of silently disappearing.
+- OpenAlex integrity flags and pull notices are stored with saved paper metadata.
+- Uploaded files are deduplicated by SHA-256 within a project.
+- Scholarly sources are deduplicated by DOI/OpenAlex ID within a project.
+
 ## Citation quality rules
 - Do not invent DOI values.
 - Do not cite a source that cannot be resolved as if it were verified.
