@@ -52,6 +52,14 @@ export async function GET(
       DOI: document.doi || "",
       "Source URL": document.source_url || "",
       "Open access": typeof metadata.open_access === "boolean" ? (metadata.open_access ? "Yes" : "No") : "",
+      Retracted: metadata.is_retracted === true ? "Yes" : "No",
+      Pulled: metadata.is_pulled === true ? "Yes" : "No",
+      "Integrity notice": Array.isArray(metadata.pull_notices)
+        ? metadata.pull_notices
+            .map((notice: any) => [notice.type, notice.title].filter(Boolean).join(": "))
+            .filter(Boolean)
+            .join(" | ")
+        : "",
       "Added at": document.created_at
     };
   });
@@ -60,7 +68,8 @@ export async function GET(
   const worksheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Notice: "No sources in this project yet." }]);
   worksheet["!cols"] = [
     { wch: 48 }, { wch: 36 }, { wch: 10 }, { wch: 28 }, { wch: 14 },
-    { wch: 18 }, { wch: 28 }, { wch: 50 }, { wch: 14 }, { wch: 24 }
+    { wch: 18 }, { wch: 28 }, { wch: 50 }, { wch: 14 }, { wch: 12 },
+    { wch: 12 }, { wch: 44 }, { wch: 24 }
   ];
   XLSX.utils.book_append_sheet(workbook, worksheet, "Literature Matrix");
 
