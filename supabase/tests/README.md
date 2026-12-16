@@ -1,16 +1,28 @@
-# RLS test plan
+# Supabase database tests
 
-Before any production launch, run RLS allow/deny tests against a local Supabase instance.
+Ankademia uses pgTAP tests through the Supabase CLI.
 
-Required cases:
-- anonymous users cannot read profiles/projects/documents/chunks;
-- user A cannot read user B's private project;
-- owner can create/update/delete own project;
-- invited member can read project/documents but cannot delete the project;
-- member can upload only beneath the project's storage prefix and their own user prefix;
-- non-member cannot list/download project files;
-- uploader can delete own file; project owner can delete project files;
-- opportunities are readable, but only service-side ingestion writes them;
-- saved opportunities are private per user.
+Current tests:
+- `database/001_schema_test.sql` — tables, columns, retrieval RPC, private bucket and indexes.
+- `database/002_security_structure_test.sql` — RLS enablement, policy presence and anonymous grant checks.
 
-Use `supabase test db` with pgTAP as this project moves into a connected Supabase environment.
+Run against the local development stack:
+
+```bash
+supabase start
+supabase test db
+```
+
+Supabase CLI v3 also supports explicit remote test targets, but remote testing should only be used intentionally and with the required confirmation/automation flags.
+
+## Next test layer
+
+Once the development Supabase project is connected, add identity-aware allow/deny tests for:
+- user A cannot read user B's private project,
+- invited member can read but cannot delete a project,
+- non-member cannot access project storage,
+- uploader and project owner deletion behavior,
+- Academic Passport privacy,
+- saved opportunities isolation.
+
+Structural tests are not a substitute for those authorization tests.
