@@ -35,6 +35,7 @@ Current code includes:
 - PDF/DOCX/XLSX/CSV/TXT parsing and persistent document chunks
 - OpenAlex scholarly search
 - persistent source-grounded Q&A and Evidence panel
+- GIN-indexed Postgres full-text retrieval with ranked project-scoped search
 - XLSX literature-matrix export
 - Opportunities and Signals prototype surfaces
 
@@ -54,7 +55,7 @@ Copy `.env.example` to `.env.local` when adding persistence/model providers. See
 ## Immediate engineering priorities
 
 1. Connect a real development Supabase project and apply migrations.
-2. Finish CI/RLS verification.
+2. Run the repository pgTAP tests and add identity-aware RLS allow/deny cases.
 3. Add resumable/background large-document ingestion.
 4. Add embeddings + hybrid retrieval/reranking.
 5. Add DOI/full-text resolution and citation verification.
