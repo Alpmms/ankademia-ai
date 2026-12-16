@@ -27,10 +27,14 @@ export async function parseAcademicFile(file: File) {
   let text = "";
 
   if (name.endsWith(".pdf")) {
-    const mod: any = await import("pdf-parse");
-    const parse = mod.default || mod;
-    const parsed = await parse(buffer);
-    text = parsed.text || "";
+    const { PDFParse } = await import("pdf-parse");
+    const parser = new PDFParse({ data: buffer });
+    try {
+      const parsed = await parser.getText();
+      text = parsed.text || "";
+    } finally {
+      await parser.destroy();
+    }
   } else if (name.endsWith(".docx")) {
     const mammoth = await import("mammoth");
     const parsed = await mammoth.extractRawText({ buffer });
