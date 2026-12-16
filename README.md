@@ -25,7 +25,7 @@ The first product is deliberately narrower: a **Research Workspace** where gradu
 - [UX & Brand](docs/UX_BRAND.md)
 - [Historical Context](docs/HISTORICAL_CONTEXT.md)
 
-## V0.2 persistent research foundation
+## V0.2.1 persistent research + integrity foundation
 
 Current code includes:
 - Next.js 16 + TypeScript application shell
@@ -36,7 +36,9 @@ Current code includes:
 - OpenAlex scholarly search
 - persistent source-grounded Q&A and Evidence panel
 - GIN-indexed Postgres full-text retrieval with ranked project-scoped search
-- XLSX literature-matrix export
+- exact DOI verification and pulled/retracted source warnings
+- source deduplication by DOI/OpenAlex ID and uploaded-file SHA-256
+- XLSX literature-matrix export with integrity metadata
 - Opportunities and Signals prototype surfaces
 
 The current answer engine is deliberately extractive. A provider-neutral LLM synthesis layer should be added only after retrieval/evidence quality is evaluated.
@@ -58,7 +60,7 @@ Copy `.env.example` to `.env.local` when adding persistence/model providers. See
 2. Run the repository pgTAP tests and add identity-aware RLS allow/deny cases.
 3. Add resumable/background large-document ingestion.
 4. Add embeddings + hybrid retrieval/reranking.
-5. Add DOI/full-text resolution and citation verification.
+5. Expand DOI verification into full-text/open-access resolution and claim-to-citation verification.
 6. Add evidence-constrained model synthesis and claim verification.
 7. Expand literature matrix + DOCX/PDF exports.
 8. Run the graduate-researcher pilot and retrieval evaluation.
