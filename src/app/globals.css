@@ -187,3 +187,15 @@ tr:last-child td { border-bottom: 0; }
   .grid-2, .grid-3, .workspace-grid { grid-template-columns: 1fr; }
   .workspace-grid > .panel:last-child { grid-column: auto; }
 }
+
+
+/* Phase 1 auth/project persistence */
+.auth-form { display: flex; flex-direction: column; gap: 13px; }
+.auth-form h2 { margin: 4px 0; font-size: 20px; }
+.auth-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #435267; }
+.auth-form input,
+.auth-form textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; background: #fff; color: var(--ink); outline: none; }
+.auth-form input:focus,
+.auth-form textarea:focus { border-color: #8db4d6; box-shadow: 0 0 0 3px rgba(46,106,163,.08); }
+.auth-form input:disabled { background: #f1f4f7; cursor: not-allowed; }
+.persistence-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; margin-bottom: 14px; border-radius: 11px; background: #f2f8fb; border: 1px solid #d6e6ef; color: #426276; font-size: 11px; }
