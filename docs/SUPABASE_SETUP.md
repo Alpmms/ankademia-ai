@@ -12,6 +12,7 @@ Apply these files in order:
 
 1. `supabase/migrations/20261215_001_phase1_persistence.sql`
 2. `supabase/migrations/20261215_002_profile_backfill.sql`
+3. `supabase/migrations/20261215_003_full_text_retrieval.sql`
 
 The first migration creates:
 - profiles,
@@ -26,6 +27,11 @@ The first migration creates:
 - RLS policies,
 - profile trigger,
 - project access helper functions.
+
+Migration 003 adds:
+- a generated Postgres `tsvector` for document chunks,
+- a GIN full-text index,
+- project-scoped ranked `search_project_chunks` RPC using `websearch_to_tsquery` and `ts_rank_cd`.
 
 Use the Supabase CLI migration workflow for repeatability when possible. If using the SQL Editor for an initial development project, keep the repository migration files as the canonical schema history.
 
@@ -93,7 +99,17 @@ The next architecture for large files is:
 
 Do not increase the direct request limit to 500 MB as a shortcut.
 
-## 8. Before any pilot with sensitive data
+## 8. Run database tests
+
+With the local Supabase stack running:
+
+```bash
+supabase test db
+```
+
+Current pgTAP tests live under `supabase/tests/database/` and verify schema, RLS enablement, policy presence, the private storage bucket, and the full-text retrieval index/RPC.
+
+## 9. Before any pilot with sensitive data
 
 Complete:
 - local RLS allow/deny tests,
