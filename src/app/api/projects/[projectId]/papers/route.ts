@@ -20,8 +20,34 @@ export async function POST(
 
   const title = String(body.title || "").trim();
   const abstract = typeof body.abstract === "string" ? body.abstract.trim() : "";
+  const doi = typeof body.doi === "string" ? body.doi.trim().toLowerCase() : "";
+  const openAlexId = typeof body.id === "string" ? body.id.trim() : "";
 
   if (!title) return NextResponse.json({ error: "Paper title is required." }, { status: 400 });
+
+  if (doi || openAlexId) {
+    let duplicateQuery = supabase
+      .from("documents")
+      .select("id,title,doi,source_url,parse_status,source_type,metadata,created_at")
+      .eq("project_id", projectId)
+      .eq("source_type", "paper");
+
+    if (doi) {
+      duplicateQuery = duplicateQuery.eq("doi", doi);
+    } else {
+      duplicateQuery = duplicateQuery.contains("metadata", { openalex_id: openAlexId });
+    }
+
+    const { data: duplicate } = await duplicateQuery.maybeSingle();
+
+    if (duplicate) {
+      return NextResponse.json({
+        document: duplicate,
+        duplicate: true,
+        warning: "This scholarly work is already in the project."
+      });
+    }
+  }
 
   const { data, error } = await supabase
     .from("documents")
@@ -32,7 +58,7 @@ export async function POST(
       title,
       source_type: "paper",
       parse_status: abstract ? "ready" : "metadata_only",
-      doi: body.doi || null,
+      doi: doi || null,
       source_url: body.url || null,
       metadata: {
         authors: Array.isArray(body.authors) ? body.authors : [],
@@ -40,7 +66,7 @@ export async function POST(
         journal: body.journal || null,
         abstract: abstract || null,
         open_access: Boolean(body.openAccess),
-        openalex_id: body.id || null,
+        openalex_id: openAlexId || null,
         is_retracted: Boolean(body.retracted),
         is_pulled: Boolean(body.pulled),
         pull_notices: Array.isArray(body.pullNotices) ? body.pullNotices : []
