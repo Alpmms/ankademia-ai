@@ -1,13 +1,52 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AcademicSource, EvidencePassage, PaperResult } from "@/lib/types";
 
 type ChatMessage = { role: "user" | "ai"; text: string; evidence?: EvidencePassage[] };
+type PersistentDocument = {
+  id: string;
+  original_name: string;
+  title?: string | null;
+  source_type: string;
+  parse_status: string;
+  doi?: string | null;
+  source_url?: string | null;
+  metadata?: Record<string, unknown> | null;
+};
 
-function uid(prefix: string) { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`; }
+function uid(prefix: string) {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+}
+
+function sourceFromDocument(document: PersistentDocument): AcademicSource {
+  const metadata = document.metadata || {};
+  const abstract = typeof metadata.abstract === "string" ? metadata.abstract : undefined;
+  const authors = Array.isArray(metadata.authors)
+    ? metadata.authors.filter((author): author is string => typeof author === "string")
+    : undefined;
+
+  return {
+    id: document.id,
+    name: document.title || document.original_name,
+    title: document.title || undefined,
+    kind: document.source_type === "paper" ? "paper" : "uploaded",
+    text: abstract,
+    abstract,
+    authors,
+    year: typeof metadata.year === "number" ? metadata.year : undefined,
+    journal: typeof metadata.journal === "string" ? metadata.journal : undefined,
+    doi: document.doi || undefined,
+    url: document.source_url || undefined,
+    parseStatus: document.parse_status,
+    persistent: true
+  };
+}
 
 export default function ResearchPage() {
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string | null>(null);
+  const [loadingProject, setLoadingProject] = useState(false);
   const [sources, setSources] = useState<AcademicSource[]>([]);
   const [paperQuery, setPaperQuery] = useState("resilient modulus validation machine learning");
   const [papers, setPapers] = useState<PaperResult[]>([]);
@@ -16,10 +55,47 @@ export default function ResearchPage() {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "ai", text: "Add your own documents or discover scholarly papers. Then ask a question across the project library. Ankademia will surface the supporting passages instead of hiding the evidence." }
+    {
+      role: "ai",
+      text: "Add your own documents or discover scholarly papers. Then ask a question across the project library. Ankademia will surface the supporting passages instead of hiding the evidence."
+    }
   ]);
 
-  const latestEvidence = useMemo(() => [...messages].reverse().find(m=>m.evidence?.length)?.evidence || [], [messages]);
+  const latestEvidence = useMemo(
+    () => [...messages].reverse().find(message => message.evidence?.length)?.evidence || [],
+    [messages]
+  );
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("project");
+    setProjectId(id);
+  }, []);
+
+  useEffect(() => {
+    if (!projectId) return;
+
+    let cancelled = false;
+    async function loadProject() {
+      setLoadingProject(true);
+      try {
+        const res = await fetch(`/api/projects/${projectId}/files`);
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) window.location.href = "/auth";
+          else setMessages(prev => [...prev, { role: "ai", text: data.error || "Could not load the persistent project." }]);
+          return;
+        }
+        if (cancelled) return;
+        setProjectName(data.project?.title || "Persistent research project");
+        setSources((data.documents || []).map(sourceFromDocument));
+      } finally {
+        if (!cancelled) setLoadingProject(false);
+      }
+    }
+
+    loadProject();
+    return () => { cancelled = true; };
+  }, [projectId]);
 
   async function searchPapers() {
     if (!paperQuery.trim()) return;
@@ -28,14 +104,46 @@ export default function ResearchPage() {
       const res = await fetch(`/api/search-papers?q=${encodeURIComponent(paperQuery)}`);
       const data = await res.json();
       setPapers(data.results || []);
-    } finally { setSearching(false); }
+    } finally {
+      setSearching(false);
+    }
   }
 
-  function addPaper(p: PaperResult) {
-    if (sources.some(s=>s.id===p.id)) return;
+  async function addPaper(paper: PaperResult) {
+    if (sources.some(source => source.doi && paper.doi && source.doi === paper.doi)) return;
+
+    let id = paper.id;
+    let persistent = false;
+
+    if (projectId) {
+      const res = await fetch(`/api/projects/${projectId}/papers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(paper)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Could not save paper to project.");
+        return;
+      }
+      id = data.document.id;
+      persistent = true;
+    }
+
     setSources(prev => [{
-      id:p.id, name:p.title, title:p.title, kind:"paper", authors:p.authors, year:p.year, doi:p.doi,
-      url:p.url, journal:p.journal, abstract:p.abstract, text:p.abstract
+      id,
+      name: paper.title,
+      title: paper.title,
+      kind: "paper",
+      authors: paper.authors,
+      year: paper.year,
+      doi: paper.doi,
+      url: paper.url,
+      journal: paper.journal,
+      abstract: paper.abstract,
+      text: paper.abstract,
+      parseStatus: paper.abstract ? "ready" : "metadata_only",
+      persistent
     }, ...prev]);
   }
 
@@ -43,74 +151,159 @@ export default function ResearchPage() {
     if (!files?.length) return;
     setUploading(true);
     const additions: AcademicSource[] = [];
-    for (const file of Array.from(files)) {
-      const form = new FormData(); form.append("file", file);
-      const res = await fetch("/api/parse-document", { method:"POST", body:form });
-      const data = await res.json();
-      if (res.ok) additions.push({ id:uid("upload"), name:data.name, kind:"uploaded", text:data.text });
-      else alert(`${file.name}: ${data.error || "Upload failed"}`);
+
+    try {
+      for (const file of Array.from(files)) {
+        const form = new FormData();
+        form.append("file", file);
+
+        const endpoint = projectId
+          ? `/api/projects/${projectId}/files`
+          : "/api/parse-document";
+
+        const res = await fetch(endpoint, { method: "POST", body: form });
+        const data = await res.json();
+
+        if (!res.ok) {
+          alert(`${file.name}: ${data.error || "Upload failed"}`);
+          continue;
+        }
+
+        additions.push({
+          id: projectId ? data.document.id : uid("upload"),
+          name: projectId ? data.document.original_name : data.name,
+          kind: "uploaded",
+          text: data.text,
+          parseStatus: projectId ? data.document.parse_status : "ready",
+          persistent: Boolean(projectId)
+        });
+
+        if (data.warning) alert(`${file.name}: stored, but ${data.warning}`);
+      }
+
+      setSources(prev => [...additions, ...prev]);
+    } finally {
+      setUploading(false);
     }
-    setSources(prev=>[...additions,...prev]);
-    setUploading(false);
   }
 
   async function ask() {
     const q = question.trim();
     if (!q) return;
+
     setQuestion("");
-    setMessages(prev=>[...prev,{role:"user",text:q}]);
+    setMessages(prev => [...prev, { role: "user", text: q }]);
     setAsking(true);
+
     try {
-      const res = await fetch("/api/ask", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question:q,sources}) });
+      const endpoint = projectId
+        ? `/api/projects/${projectId}/ask`
+        : "/api/ask";
+
+      const body = projectId
+        ? { question: q }
+        : { question: q, sources };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
       const data = await res.json();
-      setMessages(prev=>[...prev,{role:"ai",text:data.answer || data.error || "No answer",evidence:data.evidence || []}]);
-    } finally { setAsking(false); }
+
+      setMessages(prev => [...prev, {
+        role: "ai",
+        text: data.answer || data.error || "No answer",
+        evidence: data.evidence || []
+      }]);
+    } finally {
+      setAsking(false);
+    }
   }
+
+  const persistentMode = Boolean(projectId);
 
   return (
     <div className="page">
       <div className="page-header">
         <div>
-          <div className="eyebrow">Research Workspace · V0.1</div>
-          <h1>Ask across the evidence.</h1>
+          <div className="eyebrow">Research Workspace · V0.2</div>
+          <h1>{projectName || "Ask across the evidence."}</h1>
           <p>Import your own material, discover scholarly papers, compare passages and keep each answer linked to its source.</p>
         </div>
-        <span className="badge badge-accent">Private prototype</span>
+        <span className={`badge ${persistentMode ? "badge-accent" : ""}`}>
+          {persistentMode ? "Persistent private project" : "Demo workspace"}
+        </span>
       </div>
+
+      {persistentMode && (
+        <div className="persistence-banner">
+          <span>{loadingProject ? "Loading persistent project…" : "Files and paper metadata are saved to this private project. Evidence retrieval uses persisted chunks when available."}</span>
+          <a className="btn btn-ghost btn-small" href="/projects">All projects →</a>
+        </div>
+      )}
 
       <div className="workspace-grid">
         <section className="panel">
-          <div className="panel-head"><h3>Project library</h3><span className="badge">{sources.length} sources</span></div>
+          <div className="panel-head">
+            <h3>Project library</h3>
+            <span className="badge">{sources.length} sources</span>
+          </div>
+
           <div className="panel-body">
             <label className="dropzone" style={{display:"block",cursor:"pointer"}}>
-              <strong>{uploading ? "Reading files…" : "Upload academic files"}</strong><br />
-              <span className="small">PDF, DOCX, XLSX, CSV, TXT · up to 500 MB/file</span>
-              <input type="file" multiple hidden onChange={e=>uploadFiles(e.target.files)} />
+              <strong>{uploading ? "Storing & indexing files…" : "Upload academic files"}</strong><br />
+              <span className="small">
+                {persistentMode
+                  ? "PDF, DOCX, XLSX, CSV, TXT · Phase-1 direct upload ≤ 50 MB"
+                  : "PDF, DOCX, XLSX, CSV, TXT · local prototype parsing"}
+              </span>
+              <input type="file" multiple hidden onChange={event => uploadFiles(event.target.files)} />
             </label>
 
-            <div className="section-head" style={{marginTop:18}}><h2 style={{fontSize:13}}>Discover papers</h2></div>
-            <div className="search-row">
-              <input value={paperQuery} onChange={e=>setPaperQuery(e.target.value)} onKeyDown={e=>e.key==="Enter"&&searchPapers()} placeholder="Search scholarly literature" />
-              <button className="btn btn-primary btn-small" onClick={searchPapers}>{searching ? "…" : "Search"}</button>
+            <div className="section-head" style={{marginTop:18}}>
+              <h2 style={{fontSize:13}}>Discover papers</h2>
             </div>
-            {papers.slice(0,4).map(p=>(
-              <div className="paper-result" key={p.id}>
-                <h4>{p.title}</h4>
-                <p>{p.authors.slice(0,3).join(", ")}{p.authors.length>3?" et al.":""} · {p.year || "n.d."} {p.journal?`· ${p.journal}`:""}</p>
+
+            <div className="search-row">
+              <input
+                value={paperQuery}
+                onChange={event => setPaperQuery(event.target.value)}
+                onKeyDown={event => event.key === "Enter" && searchPapers()}
+                placeholder="Search scholarly literature"
+              />
+              <button className="btn btn-primary btn-small" onClick={searchPapers}>
+                {searching ? "…" : "Search"}
+              </button>
+            </div>
+
+            {papers.slice(0,4).map(paper => (
+              <div className="paper-result" key={paper.id}>
+                <h4>{paper.title}</h4>
+                <p>
+                  {paper.authors.slice(0,3).join(", ")}
+                  {paper.authors.length > 3 ? " et al." : ""}
+                  {" · "}{paper.year || "n.d."}
+                  {paper.journal ? ` · ${paper.journal}` : ""}
+                </p>
                 <div className="paper-actions">
-                  <button className="btn btn-secondary btn-small" onClick={()=>addPaper(p)}>＋ Add</button>
-                  {p.doi && <span className="badge">DOI ✓</span>}
-                  {p.openAccess && <span className="badge badge-accent">Open access</span>}
+                  <button className="btn btn-secondary btn-small" onClick={() => addPaper(paper)}>＋ Add</button>
+                  {paper.doi && <span className="badge">DOI ✓</span>}
+                  {paper.openAccess && <span className="badge badge-accent">Open access</span>}
                 </div>
               </div>
             ))}
 
             <div className="source-list">
-              {sources.length===0 && <div className="empty small">No project sources yet.</div>}
-              {sources.map(s=>(
-                <div className="source-item" key={s.id}>
-                  <strong>{s.name}</strong>
-                  <span>{s.kind === "paper" ? `${s.year || ""}${s.doi?` · DOI ${s.doi}`:""}` : "Uploaded document · text extracted"}</span>
+              {sources.length === 0 && <div className="empty small">No project sources yet.</div>}
+              {sources.map(source => (
+                <div className="source-item" key={source.id}>
+                  <strong>{source.name}</strong>
+                  <span>
+                    {source.kind === "paper"
+                      ? `${source.year || ""}${source.doi ? ` · DOI ${source.doi}` : ""}`
+                      : `Uploaded document · ${source.parseStatus || (source.text ? "ready" : "metadata")}`}
+                  </span>
                 </div>
               ))}
             </div>
@@ -118,47 +311,101 @@ export default function ResearchPage() {
         </section>
 
         <section className="panel">
-          <div className="panel-head"><h3>Research conversation</h3><span className="badge badge-accent">Source-grounded</span></div>
+          <div className="panel-head">
+            <h3>Research conversation</h3>
+            <span className="badge badge-accent">Source-grounded</span>
+          </div>
+
           <div className="panel-body">
             <div className="chat-feed">
-              {messages.map((m,i)=>(
-                <div key={i} className={`message ${m.role==="user"?"message-user":"message-ai"}`}>
-                  {m.role==="ai" && <div className="answer-title">Ankademia</div>}
-                  <div style={{whiteSpace:"pre-wrap"}}>{m.text}</div>
-                  {m.evidence?.map((e,j)=><span key={j} className="citation-chip">[{j+1}] {e.sourceName.slice(0,34)}</span>)}
+              {messages.map((message,index) => (
+                <div key={index} className={`message ${message.role === "user" ? "message-user" : "message-ai"}`}>
+                  {message.role === "ai" && <div className="answer-title">Ankademia</div>}
+                  <div style={{whiteSpace:"pre-wrap"}}>{message.text}</div>
+                  {message.evidence?.map((evidence,evidenceIndex) => (
+                    <span key={evidenceIndex} className="citation-chip">
+                      [{evidenceIndex+1}] {evidence.sourceName.slice(0,34)}
+                    </span>
+                  ))}
                 </div>
               ))}
               {asking && <div className="message message-ai">Retrieving supporting passages…</div>}
             </div>
           </div>
+
           <div className="chat-compose">
-            <textarea value={question} onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask();}}} placeholder="Example: Which sources used independent or grouped validation?" />
+            <textarea
+              value={question}
+              onChange={event => setQuestion(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  ask();
+                }
+              }}
+              placeholder="Example: Which sources used independent or grouped validation?"
+            />
             <button className="btn btn-primary" onClick={ask} disabled={asking}>Ask</button>
           </div>
         </section>
 
         <section className="panel">
-          <div className="panel-head"><h3>Evidence panel</h3><span className="badge">Traceable</span></div>
+          <div className="panel-head">
+            <h3>Evidence panel</h3>
+            <span className="badge">Traceable</span>
+          </div>
           <div className="panel-body evidence">
-            {latestEvidence.length===0 && <div className="empty small">Ask a question to see the passages supporting the response.</div>}
-            {latestEvidence.map((e,i)=>(
-              <div className="evidence-card" key={`${e.sourceId}-${i}`}>
-                <div className="source">[{i+1}] {e.sourceName}</div>
-                <blockquote>{e.passage.slice(0,480)}{e.passage.length>480?"…":""}</blockquote>
-                <div className="e-meta"><span>{e.locator}</span><span>{e.doi?"DOI verified":"Source text"}</span></div>
+            {latestEvidence.length === 0 && (
+              <div className="empty small">Ask a question to see the passages supporting the response.</div>
+            )}
+            {latestEvidence.map((evidence,index) => (
+              <div className="evidence-card" key={`${evidence.sourceId}-${index}`}>
+                <div className="source">[{index+1}] {evidence.sourceName}</div>
+                <blockquote>
+                  {evidence.passage.slice(0,480)}
+                  {evidence.passage.length > 480 ? "…" : ""}
+                </blockquote>
+                <div className="e-meta">
+                  <span>{evidence.locator}</span>
+                  <span>{evidence.doi ? "DOI linked" : "Source text"}</span>
+                </div>
               </div>
             ))}
           </div>
         </section>
       </div>
 
-      <div className="section-head"><h2>Literature matrix</h2><span>Editable/exportable layer comes next</span></div>
+      <div className="section-head">
+        <h2>Literature matrix</h2>
+        <span>Structured export is the next build slice</span>
+      </div>
+
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Source</th><th>Year</th><th>Type</th><th>Evidence status</th><th>DOI / link</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Year</th>
+              <th>Type</th>
+              <th>Evidence status</th>
+              <th>DOI / link</th>
+            </tr>
+          </thead>
           <tbody>
-            {sources.length===0 ? <tr><td colSpan={5} className="muted">Add project sources to build the matrix.</td></tr> : sources.map(s=>(
-              <tr key={s.id}><td>{s.name}</td><td>{s.year || "—"}</td><td>{s.kind}</td><td>{s.text?"Text available":"Metadata only"}</td><td>{s.doi || s.url || "—"}</td></tr>
+            {sources.length === 0 ? (
+              <tr><td colSpan={5} className="muted">Add project sources to build the matrix.</td></tr>
+            ) : sources.map(source => (
+              <tr key={source.id}>
+                <td>{source.name}</td>
+                <td>{source.year || "—"}</td>
+                <td>{source.kind}</td>
+                <td>
+                  {source.kind === "paper"
+                    ? (source.abstract ? "Abstract available" : "Metadata only")
+                    : (source.parseStatus || (source.text ? "ready" : "metadata"))}
+                </td>
+                <td>{source.doi || source.url || "—"}</td>
+              </tr>
             ))}
           </tbody>
         </table>
