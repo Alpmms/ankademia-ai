@@ -1,58 +1,74 @@
 # Development Status
 
-**Updated:** 2026-12-15
+**Updated:** 2026-12-15  
+**Current code milestone:** V0.2 — persistent research foundation
 
-## Current status
-Ankademia has moved from concept-only planning into an early Research Workspace codebase.
+## Active source of truth
+- Public repository: `Alpmms/ankademia-ai`
+- Concept site: `https://ankademia-ai-research-workspace.metehan28.chatgpt.site/`
 
-### Active public repository
-`Alpmms/ankademia-ai`
+## Implemented in code
 
-### Active concept site
-`https://ankademia-ai-research-workspace.metehan28.chatgpt.site/`
+### Research Workspace
+- Next.js 16 / TypeScript application shell.
+- OpenAlex scholarly search.
+- PDF, DOCX, XLS/XLSX, CSV, TXT and Markdown parsing.
+- Project library, research conversation and Evidence panel.
+- Extractive evidence-first retrieval.
+- Persistent project Q&A over stored document chunks.
+- Persistent paper metadata.
+- XLSX literature-matrix export.
 
-### V0.1 code currently contains
-- Next.js / TypeScript application shell,
-- dashboard and sidebar/navigation,
-- Research page,
-- Library page,
-- Opportunities page,
-- Academic Passport page,
-- Signals page,
-- API route for document parsing,
-- API route for paper search,
-- API route for research Q&A,
-- PDF/DOCX/XLSX/CSV/TXT parsing support,
-- OpenAlex search adapter,
-- extractive evidence retrieval,
-- opportunity seed data,
-- Supabase/pgvector schema skeleton,
-- security and architecture documentation.
+### Persistence and identity
+- Supabase SSR auth integration.
+- Next.js 16 `proxy.ts` session refresh.
+- Email/password sign-up and sign-in flows.
+- Persistent private projects.
+- Persistent Academic Passport.
+- Persistent cross-project Library.
+- Profile creation trigger and existing-user backfill.
 
-### Not yet production-ready
-- persistent authentication and user accounts,
-- real project persistence,
-- production private file storage,
-- queued ingestion for very large uploads,
-- full hybrid/vector retrieval,
-- LLM synthesis with claim-level verification,
-- DOI/full-text resolver stack,
-- export engine,
-- production opportunity ingestion,
-- Academic Signal ingestion/ranking,
-- email/calendar integrations,
-- network/matching,
-- lab messaging/storage,
-- university SSO/enterprise controls.
+### Security foundation
+- Project membership model.
+- Postgres Row Level Security policies.
+- Private `project-files` storage bucket.
+- Project/user-scoped storage paths.
+- Server-only service-role ingestion helper.
+- Private file upload endpoint.
+- Document chunk persistence.
+- Explicit environment separation for public vs server-only credentials.
+
+### Engineering
+- GitHub Actions lint/build CI.
+- Next.js flat ESLint configuration.
+- Product blueprint, roadmap, architecture, security and business docs in the repository.
+
+## Important deployment status
+
+The persistence code is implemented, but it becomes live only after:
+1. a Supabase project is connected,
+2. the migrations under `supabase/migrations/` are applied,
+3. deployment environment variables are configured.
+
+Until then, the original demo Research Workspace still functions without account persistence.
+
+## Current limitations / next work
+- direct persistent upload is intentionally capped at 50 MB; larger files need resumable upload + background queues,
+- ingestion currently performs extraction synchronously for the first Phase-1 path,
+- vector embeddings and hybrid retrieval are not yet active,
+- full-text DOI resolver/open-access resolver is not yet implemented,
+- model synthesis with claim-level verification is not yet enabled,
+- literature matrix uses core metadata columns; custom extraction columns come later,
+- DOCX/PDF research exports are not yet implemented,
+- opportunity ingestion and Academic Signal still use prototype/static data,
+- collaboration matching, lab channels, messaging and campus features remain later phases.
 
 ## Immediate engineering sequence
-1. Supabase Auth and durable project/profile storage.
-2. Private object storage and project-scoped permissions.
-3. Async ingestion pipeline.
-4. Chunk/metadata persistence and hybrid retrieval.
-5. DOI and scholarly metadata normalization.
-6. Evidence-constrained model synthesis.
-7. Citation/claim verification evaluation.
-8. Literature matrix and XLSX/DOCX export.
-9. Pilot analytics and feedback loop.
-10. Opportunity data pipeline and Academic Signal prototype.
+1. Connect a real Supabase development project and run migrations.
+2. Make CI fully green and add database/RLS tests.
+3. Add resumable/background ingestion.
+4. Add embeddings + lexical/hybrid retrieval and reranking.
+5. Add DOI/full-text resolution and citation verification.
+6. Add evidence-constrained LLM synthesis.
+7. Expand literature matrix to user-defined columns and DOCX/PDF export.
+8. Start 5–10 graduate-researcher pilot and benchmark retrieval quality.
