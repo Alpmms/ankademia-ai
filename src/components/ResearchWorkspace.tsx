@@ -152,6 +152,10 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
         alert(data.error || "Could not save paper to project.");
         return;
       }
+      if (data.duplicate) {
+        alert(data.warning || "This scholarly work is already in the project.");
+        return;
+      }
       id = data.document.id;
       persistent = true;
     }
@@ -197,6 +201,11 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
           continue;
         }
 
+        if (data.duplicate) {
+          alert(`${file.name}: ${data.warning || "This exact file is already in the project."}`);
+          continue;
+        }
+
         additions.push({
           id: projectId ? data.document.id : uid("upload"),
           name: projectId ? data.document.original_name : data.name,
@@ -213,6 +222,28 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
     } finally {
       setUploading(false);
     }
+  }
+
+  async function removeSource(source: AcademicSource) {
+    if (!projectId || !source.persistent) return;
+
+    const approved = window.confirm(
+      `Remove "${source.name}" from this project? Its indexed evidence and private stored file, when present, will also be removed.`
+    );
+    if (!approved) return;
+
+    const res = await fetch(
+      `/api/projects/${projectId}/files/${encodeURIComponent(source.id)}`,
+      { method: "DELETE" }
+    );
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.error || "Could not remove this source.");
+      return;
+    }
+
+    setSources(prev => prev.filter(item => item.id !== source.id));
   }
 
   async function ask() {
@@ -368,6 +399,13 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
                       ? `${source.year || ""}${source.doi ? ` · DOI ${source.doi}` : ""}${source.pulled ? " · PULLED" : ""}`
                       : `Uploaded document · ${source.parseStatus || (source.text ? "ready" : "metadata")}`}
                   </span>
+                  {persistentMode && source.persistent && (
+                    <div className="source-item-actions">
+                      <button className="btn btn-ghost btn-small" onClick={() => removeSource(source)}>
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
