@@ -199,3 +199,5 @@ tr:last-child td { border-bottom: 0; }
 .auth-form textarea:focus { border-color: #8db4d6; box-shadow: 0 0 0 3px rgba(46,106,163,.08); }
 .auth-form input:disabled { background: #f1f4f7; cursor: not-allowed; }
 .persistence-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; margin-bottom: 14px; border-radius: 11px; background: #f2f8fb; border: 1px solid #d6e6ef; color: #426276; font-size: 11px; }
+
+.badge-danger { background: #fdecec; color: #a63d3d; border: 1px solid #f5caca; }
