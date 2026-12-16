@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -79,6 +80,25 @@ export async function POST(
     }, { status: 413 });
   }
 
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+
+  const { data: duplicate } = await supabase
+    .from("documents")
+    .select("id,original_name,mime_type,size_bytes,parse_status,source_type,created_at")
+    .eq("project_id", projectId)
+    .eq("source_type", "upload")
+    .eq("sha256", sha256)
+    .maybeSingle();
+
+  if (duplicate) {
+    return NextResponse.json({
+      document: duplicate,
+      duplicate: true,
+      warning: "This exact file already exists in the project."
+    }, { status: 200 });
+  }
+
   const cleanName = sanitizeFileName(file.name);
   const objectPath = `${projectId}/${auth.user.id}/${crypto.randomUUID()}-${cleanName}`;
 
@@ -101,6 +121,7 @@ export async function POST(
       original_name: file.name,
       mime_type: file.type || null,
       size_bytes: file.size,
+      sha256,
       parse_status: "processing",
       source_type: "upload"
     })
