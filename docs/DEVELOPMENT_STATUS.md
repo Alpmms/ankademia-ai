@@ -15,7 +15,8 @@
 - PDF, DOCX, XLS/XLSX, CSV, TXT and Markdown parsing.
 - Project library, research conversation and Evidence panel.
 - Extractive evidence-first retrieval.
-- Persistent project Q&A over stored document chunks.
+- GIN-indexed Postgres full-text retrieval with ranked project-scoped RPC.
+- Persistent project Q&A over stored document chunks, with application fallback when FTS has no match.
 - Persistent paper metadata.
 - XLSX literature-matrix export.
 
@@ -39,8 +40,10 @@
 - Explicit environment separation for public vs server-only credentials.
 
 ### Engineering
-- GitHub Actions lint/build CI.
+- GitHub Actions lint/build CI (green on the V0.2 codebase).
+- CI concurrency cancels superseded runs.
 - Next.js flat ESLint configuration.
+- pgTAP schema/RLS structure tests ready for a connected Supabase development stack.
 - Product blueprint, roadmap, architecture, security and business docs in the repository.
 
 ## Important deployment status
@@ -55,7 +58,7 @@ Until then, the original demo Research Workspace still functions without account
 ## Current limitations / next work
 - direct persistent upload is intentionally capped at 50 MB; larger files need resumable upload + background queues,
 - ingestion currently performs extraction synchronously for the first Phase-1 path,
-- vector embeddings and hybrid retrieval are not yet active,
+- keyword/full-text retrieval is active in code; vector embeddings and true lexical+semantic hybrid reranking are not yet active,
 - full-text DOI resolver/open-access resolver is not yet implemented,
 - model synthesis with claim-level verification is not yet enabled,
 - literature matrix uses core metadata columns; custom extraction columns come later,
@@ -65,9 +68,9 @@ Until then, the original demo Research Workspace still functions without account
 
 ## Immediate engineering sequence
 1. Connect a real Supabase development project and run migrations.
-2. Make CI fully green and add database/RLS tests.
+2. Run pgTAP tests against the development stack and add identity-aware allow/deny cases.
 3. Add resumable/background ingestion.
-4. Add embeddings + lexical/hybrid retrieval and reranking.
+4. Add embeddings + lexical/semantic hybrid retrieval and reranking.
 5. Add DOI/full-text resolution and citation verification.
 6. Add evidence-constrained LLM synthesis.
 7. Expand literature matrix to user-defined columns and DOCX/PDF export.
