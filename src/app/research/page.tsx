@@ -377,7 +377,13 @@ export default function ResearchPage() {
 
       <div className="section-head">
         <h2>Literature matrix</h2>
-        <span>Structured export is the next build slice</span>
+        {persistentMode && projectId ? (
+          <a className="btn btn-secondary btn-small" href={`/api/projects/${projectId}/export/matrix`}>
+            Export XLSX
+          </a>
+        ) : (
+          <span>Open a persistent project to export XLSX</span>
+        )}
       </div>
 
       <div className="table-wrap">
