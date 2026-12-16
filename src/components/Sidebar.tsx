@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const primary = [
   ["/", "⌂", "Home"],
+  ["/projects", "▦", "Projects"],
   ["/research", "⌕", "Research"],
   ["/library", "▤", "Library"],
   ["/opportunities", "◎", "Opportunities"],
