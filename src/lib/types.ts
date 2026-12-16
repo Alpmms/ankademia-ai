@@ -12,6 +12,8 @@ export type AcademicSource = {
   abstract?: string;
   parseStatus?: string;
   persistent?: boolean;
+  retracted?: boolean;
+  pulled?: boolean;
 };
 
 export type EvidencePassage = {
@@ -30,6 +32,12 @@ export type ResearchAnswer = {
   mode: "extractive" | "model";
 };
 
+export type PullNotice = {
+  id?: string;
+  title?: string;
+  type?: "retraction" | "withdrawal" | "removal" | string;
+};
+
 export type PaperResult = {
   id: string;
   title: string;
@@ -41,4 +49,7 @@ export type PaperResult = {
   citedBy?: number;
   openAccess?: boolean;
   abstract?: string;
+  retracted?: boolean;
+  pulled?: boolean;
+  pullNotices?: PullNotice[];
 };
