@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { canParseAcademicFile, parseAcademicFile } from "@/lib/document-parser";
 
 export const runtime = "nodejs";
 
@@ -45,21 +47,23 @@ export async function POST(
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  // RLS verifies the caller can read this project before upload.
   const { data: project, error: projectError } = await supabase
     .from("projects")
     .select("id")
     .eq("id", projectId)
     .single();
 
-  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 403 });
+  if (projectError || !project) {
+    return NextResponse.json({ error: "Project not found or access denied." }, { status: 403 });
+  }
 
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "No file supplied." }, { status: 400 });
+  if (!canParseAcademicFile(file.name)) {
+    return NextResponse.json({ error: "Supported in Phase 1: PDF, DOCX, XLS/XLSX, CSV, TXT, MD." }, { status: 415 });
+  }
 
-  // Direct web uploads are intentionally smaller than the long-term architecture.
-  // Large files should use resumable uploads + async ingestion.
   const directUploadLimit = 50 * 1024 * 1024;
   if (file.size > directUploadLimit) {
     return NextResponse.json({
@@ -89,7 +93,7 @@ export async function POST(
       original_name: file.name,
       mime_type: file.type || null,
       size_bytes: file.size,
-      parse_status: "queued",
+      parse_status: "processing",
       source_type: "upload"
     })
     .select("id,original_name,mime_type,size_bytes,parse_status,source_type,created_at")
@@ -100,5 +104,64 @@ export async function POST(
     return NextResponse.json({ error: documentError.message }, { status: 400 });
   }
 
-  return NextResponse.json({ document }, { status: 201 });
+  try {
+    const parsed = await parseAcademicFile(file);
+    const admin = createAdminClient();
+
+    if (admin && parsed.chunks.length) {
+      const rows = parsed.chunks.map((chunk, index) => ({
+        document_id: document.id,
+        chunk_index: index,
+        text_content: chunk.text,
+        locator: chunk.locator
+      }));
+
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error: chunkError } = await admin
+          .from("document_chunks")
+          .insert(rows.slice(i, i + 200));
+        if (chunkError) throw chunkError;
+      }
+
+      const { error: statusError } = await admin
+        .from("documents")
+        .update({
+          parse_status: "ready",
+          metadata: { extracted_characters: parsed.text.length, chunks: parsed.chunks.length }
+        })
+        .eq("id", document.id);
+      if (statusError) throw statusError;
+    } else {
+      await supabase
+        .from("documents")
+        .update({
+          parse_status: "queued",
+          metadata: { extracted_characters: parsed.text.length, chunks: parsed.chunks.length, needs_worker: true }
+        })
+        .eq("id", document.id);
+    }
+
+    return NextResponse.json({
+      document: {
+        ...document,
+        parse_status: admin ? "ready" : "queued"
+      },
+      text: parsed.text,
+      chunks: parsed.chunks.length,
+      persistedChunks: Boolean(admin)
+    }, { status: 201 });
+  } catch (error) {
+    const admin = createAdminClient();
+    if (admin) {
+      await admin.from("documents").update({
+        parse_status: "failed",
+        metadata: { parse_error: error instanceof Error ? error.message : "Unknown parse error" }
+      }).eq("id", document.id);
+    }
+
+    return NextResponse.json({
+      document: { ...document, parse_status: "failed" },
+      warning: error instanceof Error ? error.message : "File stored, but parsing failed."
+    }, { status: 201 });
+  }
 }
