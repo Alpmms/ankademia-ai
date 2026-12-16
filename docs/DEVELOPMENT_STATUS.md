@@ -1,7 +1,7 @@
 # Development Status
 
 **Updated:** 2026-12-15  
-**Current code milestone:** V0.2 — persistent research foundation
+**Current code milestone:** V0.2.1 — persistent research + integrity foundation
 
 ## Active source of truth
 - Public repository: `Alpmms/ankademia-ai`
@@ -17,8 +17,11 @@
 - Extractive evidence-first retrieval.
 - GIN-indexed Postgres full-text retrieval with ranked project-scoped RPC.
 - Persistent project Q&A over stored document chunks, with application fallback when FTS has no match.
-- Persistent paper metadata.
-- XLSX literature-matrix export.
+- Persistent paper metadata and abstract indexing.
+- DOI verification tool using exact scholarly lookup.
+- Pulled/retracted source warnings preserved in project metadata.
+- Project source deduplication by DOI/OpenAlex ID and uploaded-file SHA-256.
+- XLSX literature-matrix export including scholarly integrity status.
 
 ### Persistence and identity
 - Supabase SSR auth integration.
@@ -59,7 +62,7 @@ Until then, the original demo Research Workspace still functions without account
 - direct persistent upload is intentionally capped at 50 MB; larger files need resumable upload + background queues,
 - ingestion currently performs extraction synchronously for the first Phase-1 path,
 - keyword/full-text retrieval is active in code; vector embeddings and true lexical+semantic hybrid reranking are not yet active,
-- full-text DOI resolver/open-access resolver is not yet implemented,
+- exact DOI metadata verification is implemented; downloadable full-text/open-access resolution is not yet implemented,
 - model synthesis with claim-level verification is not yet enabled,
 - literature matrix uses core metadata columns; custom extraction columns come later,
 - DOCX/PDF research exports are not yet implemented,
@@ -71,7 +74,7 @@ Until then, the original demo Research Workspace still functions without account
 2. Run pgTAP tests against the development stack and add identity-aware allow/deny cases.
 3. Add resumable/background ingestion.
 4. Add embeddings + lexical/semantic hybrid retrieval and reranking.
-5. Add DOI/full-text resolution and citation verification.
+5. Expand DOI verification into full-text/open-access resolution and claim-to-citation verification.
 6. Add evidence-constrained LLM synthesis.
 7. Expand literature matrix to user-defined columns and DOCX/PDF export.
 8. Start 5–10 graduate-researcher pilot and benchmark retrieval quality.
