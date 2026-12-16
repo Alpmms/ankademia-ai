@@ -55,6 +55,10 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
   const [paperQuery, setPaperQuery] = useState("resilient modulus validation machine learning");
   const [papers, setPapers] = useState<PaperResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [doiQuery, setDoiQuery] = useState("");
+  const [doiResult, setDoiResult] = useState<PaperResult | null>(null);
+  const [doiError, setDoiError] = useState<string | null>(null);
+  const [verifyingDoi, setVerifyingDoi] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -105,6 +109,29 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
       setPapers(data.results || []);
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function verifyDoi() {
+    const doi = doiQuery.trim();
+    if (!doi) return;
+
+    setVerifyingDoi(true);
+    setDoiError(null);
+    setDoiResult(null);
+
+    try {
+      const res = await fetch(`/api/verify-doi?doi=${encodeURIComponent(doi)}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        setDoiError(data.error || "DOI could not be verified.");
+        return;
+      }
+
+      setDoiResult(data.work || null);
+    } finally {
+      setVerifyingDoi(false);
     }
   }
 
@@ -296,6 +323,40 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
                 </div>
               </div>
             ))}
+
+            <div className="section-head" style={{marginTop:18}}>
+              <h2 style={{fontSize:13}}>Verify a DOI</h2>
+            </div>
+            <div className="search-row">
+              <input
+                value={doiQuery}
+                onChange={event => setDoiQuery(event.target.value)}
+                onKeyDown={event => event.key === "Enter" && verifyDoi()}
+                placeholder="10.xxxx/..."
+              />
+              <button className="btn btn-secondary btn-small" onClick={verifyDoi} disabled={verifyingDoi}>
+                {verifyingDoi ? "…" : "Verify"}
+              </button>
+            </div>
+
+            {doiError && <div className="integrity-card integrity-error">{doiError}</div>}
+            {doiResult && (
+              <div className={`integrity-card ${doiResult.pulled ? "integrity-danger" : "integrity-ok"}`}>
+                <strong>{doiResult.pulled ? "Integrity warning" : "DOI verified"}</strong>
+                <span>{doiResult.title}</span>
+                <small>
+                  {doiResult.year || "n.d."}
+                  {doiResult.journal ? ` · ${doiResult.journal}` : ""}
+                  {doiResult.retracted ? " · RETRACTED" : doiResult.pulled ? " · PULLED/WITHDRAWN" : ""}
+                </small>
+                {doiResult.pulled && doiResult.pullNotices?.length ? (
+                  <small>{doiResult.pullNotices.map(notice => [notice.type, notice.title].filter(Boolean).join(": ")).join(" · ")}</small>
+                ) : null}
+                <button className="btn btn-ghost btn-small" onClick={() => addPaper(doiResult)}>
+                  ＋ Add verified work
+                </button>
+              </div>
+            )}
 
             <div className="source-list">
               {sources.length === 0 && <div className="empty small">No project sources yet.</div>}
