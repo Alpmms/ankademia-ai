@@ -40,7 +40,10 @@ export async function POST(
         journal: body.journal || null,
         abstract: abstract || null,
         open_access: Boolean(body.openAccess),
-        openalex_id: body.id || null
+        openalex_id: body.id || null,
+        is_retracted: Boolean(body.retracted),
+        is_pulled: Boolean(body.pulled),
+        pull_notices: Array.isArray(body.pullNotices) ? body.pullNotices : []
       }
     })
     .select("id,title,doi,source_url,parse_status,source_type,metadata,created_at")
