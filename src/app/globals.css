@@ -211,3 +211,6 @@ tr:last-child td { border-bottom: 0; }
 .integrity-danger { background: #fff0f0; border: 1px solid #f2cccc; }
 .integrity-danger strong { color: #a63d3d; }
 .integrity-error { background: #fff7ea; border: 1px solid #ecd9af; color: #8a621c; }
+
+.source-item-actions { display: flex; justify-content: flex-end; margin-top: 7px; }
+.source-item-actions .btn { color: #8a4a4a; }
