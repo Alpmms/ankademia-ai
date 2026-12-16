@@ -25,17 +25,18 @@ The first product is deliberately narrower: a **Research Workspace** where gradu
 - [UX & Brand](docs/UX_BRAND.md)
 - [Historical Context](docs/HISTORICAL_CONTEXT.md)
 
-## V0.1 prototype
+## V0.2 persistent research foundation
 
 Current code includes:
-- Next.js + TypeScript application shell
-- Research Workspace UI
-- PDF/DOCX/XLSX/CSV/TXT parsing
+- Next.js 16 + TypeScript application shell
+- Supabase SSR authentication and persistent private projects
+- Persistent Academic Passport and cross-project Library
+- private project file storage with RLS
+- PDF/DOCX/XLSX/CSV/TXT parsing and persistent document chunks
 - OpenAlex scholarly search
-- source-grounded extractive Q&A
-- Evidence Panel foundation
-- Library / Opportunities / Signals / Academic Passport surfaces
-- Supabase + pgvector data-model skeleton
+- persistent source-grounded Q&A and Evidence panel
+- XLSX literature-matrix export
+- Opportunities and Signals prototype surfaces
 
 The current answer engine is deliberately extractive. A provider-neutral LLM synthesis layer should be added only after retrieval/evidence quality is evaluated.
 
@@ -48,24 +49,24 @@ npm run dev
 
 Then open `http://localhost:3000`.
 
-Copy `.env.example` to `.env.local` when adding persistence/model providers.
+Copy `.env.example` to `.env.local` when adding persistence/model providers. See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) for the persistent backend setup.
 
 ## Immediate engineering priorities
 
-1. Supabase Auth and persistent projects/profiles.
-2. Private project-scoped object storage.
-3. Async large-document ingestion.
-4. Chunk/metadata persistence and hybrid retrieval.
-5. DOI/full-text resolver and scholarly metadata normalization.
-6. Evidence-constrained model synthesis and claim verification.
-7. Literature matrix + XLSX/DOCX/PDF exports.
-8. Graduate-researcher pilot and retrieval evaluation.
+1. Connect a real development Supabase project and apply migrations.
+2. Finish CI/RLS verification.
+3. Add resumable/background large-document ingestion.
+4. Add embeddings + hybrid retrieval/reranking.
+5. Add DOI/full-text resolution and citation verification.
+6. Add evidence-constrained model synthesis and claim verification.
+7. Expand literature matrix + DOCX/PDF exports.
+8. Run the graduate-researcher pilot and retrieval evaluation.
 
 ## Long-term direction
 
 The blueprint intentionally preserves the broader platform vision: Academic Brain/Passport, research and evidence, learning/audio, data/code/reproducibility, writing/journal workflows, opportunity discovery, Academic Signal, verified academic network, private matching, Slack-like lab workspaces, shared research storage, group memory, grants/reviewer tools, and Ankademia Lab/Campus.
 
-These are roadmap items, not claims about the current V0.1 release.
+These are roadmap items, not claims about the current V0.2 release.
 
 ## Concept site
 
