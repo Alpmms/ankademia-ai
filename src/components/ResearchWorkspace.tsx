@@ -40,7 +40,9 @@ function sourceFromDocument(document: PersistentDocument): AcademicSource {
     doi: document.doi || undefined,
     url: document.source_url || undefined,
     parseStatus: document.parse_status,
-    persistent: true
+    persistent: true,
+    retracted: metadata.is_retracted === true,
+    pulled: metadata.is_pulled === true
   };
 }
 
@@ -140,7 +142,9 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
       abstract: paper.abstract,
       text: paper.abstract,
       parseStatus: paper.abstract ? "ready" : "metadata_only",
-      persistent
+      persistent,
+      retracted: paper.retracted,
+      pulled: paper.pulled
     }, ...prev]);
   }
 
@@ -287,6 +291,8 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
                   <button className="btn btn-secondary btn-small" onClick={() => addPaper(paper)}>＋ Add</button>
                   {paper.doi && <span className="badge">DOI ✓</span>}
                   {paper.openAccess && <span className="badge badge-accent">Open access</span>}
+                  {paper.pulled && <span className="badge badge-danger">Pulled source</span>}
+                  {paper.retracted && <span className="badge badge-danger">Retracted</span>}
                 </div>
               </div>
             ))}
@@ -298,7 +304,7 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
                   <strong>{source.name}</strong>
                   <span>
                     {source.kind === "paper"
-                      ? `${source.year || ""}${source.doi ? ` · DOI ${source.doi}` : ""}`
+                      ? `${source.year || ""}${source.doi ? ` · DOI ${source.doi}` : ""}${source.pulled ? " · PULLED" : ""}`
                       : `Uploaded document · ${source.parseStatus || (source.text ? "ready" : "metadata")}`}
                   </span>
                 </div>
@@ -404,7 +410,9 @@ export default function ResearchWorkspace({ initialProjectId }: { initialProject
                 <td>{source.kind}</td>
                 <td>
                   {source.kind === "paper"
-                    ? (source.abstract ? "Abstract available" : "Metadata only")
+                    ? (source.pulled
+                        ? "Pulled / verify before use"
+                        : (source.abstract ? "Abstract available" : "Metadata only"))
                     : (source.parseStatus || (source.text ? "ready" : "metadata"))}
                 </td>
                 <td>{source.doi || source.url || "—"}</td>
