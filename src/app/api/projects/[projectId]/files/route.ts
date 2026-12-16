@@ -26,6 +26,14 @@ export async function GET(
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
+  const { data: project, error: projectError } = await supabase
+    .from("projects")
+    .select("id,title,description,status")
+    .eq("id", projectId)
+    .single();
+
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 403 });
+
   const { data, error } = await supabase
     .from("documents")
     .select("id,project_id,original_name,mime_type,size_bytes,parse_status,source_type,title,doi,source_url,metadata,created_at")
@@ -33,7 +41,7 @@ export async function GET(
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 403 });
-  return NextResponse.json({ documents: data || [] });
+  return NextResponse.json({ project, documents: data || [] });
 }
 
 export async function POST(
